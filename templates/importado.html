@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Importación terminada</h1>
+<p class="sub">{{ p.empresa.nombre }} · {{ p.nombre }}</p>
+
+<div class="tarjeta">
+  <h2>Renglones reconocidos ({{ reconocidos|length }})</h2>
+  <table>
+    <thead><tr><th>En el archivo</th><th>Se asignó a</th><th class="n">Importe</th></tr></thead>
+    <tbody>{% for c, cuenta, v in reconocidos %}<tr><td>{{ c }}</td><td>{{ cuenta }}</td><td class="n">{{ v|pesos }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+
+{% if ignorados %}
+<div class="tarjeta">
+  <h2>Renglones no reconocidos ({{ ignorados|length }})</h2>
+  <p class="sub">No se asignaron a ninguna cuenta. Si alguno importa, agrégalo manualmente en <i>Editar</i>. Los totales y subtotales del archivo suelen aparecer aquí y es correcto ignorarlos.</p>
+  <table>
+    <thead><tr><th>Concepto</th><th class="n">Importe</th></tr></thead>
+    <tbody>{% for c, v in ignorados %}<tr><td>{{ c }}</td><td class="n">{{ v|pesos }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="acciones">
+  <a class="boton" href="{{ url_for('detalle', pid=p.id) }}">Ver análisis</a>
+  <a class="boton sec" href="{{ url_for('editar_periodo', pid=p.id) }}">Revisar y editar</a>
+</div>
+{% endblock %}

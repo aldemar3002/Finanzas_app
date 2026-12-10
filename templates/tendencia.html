@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block cabeza %}<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>{% endblock %}
+{% block contenido %}
+<h1>Tendencia</h1>
+<p class="sub">{{ e.nombre }} · {{ filas|length }} periodos</p>
+
+<div class="tarjeta"><div id="g-ventas" style="height:380px"></div></div>
+
+<div class="tarjeta" style="overflow-x:auto">
+  <table>
+    <thead><tr><th>Periodo</th><th class="n">Ventas</th><th class="n">Utilidad neta</th><th class="n">Margen neto</th>
+      <th class="n">Liquidez</th><th class="n">Endeudamiento</th><th class="n">ROE</th></tr></thead>
+    <tbody>
+    {% for f in filas %}
+      <tr>
+        <td><a href="{{ url_for('detalle', pid=f.p.id) }}">{{ f.p.nombre }}</a></td>
+        <td class="n">{{ f.p.ventas|pesos }}</td>
+        <td class="n {{ 'neg' if f.t.utilidad_neta < 0 }}">{{ f.t.utilidad_neta|pesos }}</td>
+        <td class="n">{{ f.rz.margen_neto|fmt('%') }}</td>
+        <td class="n">{{ f.rz.liquidez|fmt('x') }}</td>
+        <td class="n">{{ f.rz.endeudamiento|fmt('%') }}</td>
+        <td class="n">{{ f.rz.roe|fmt('%') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const S = {{ serie|tojson }};
+  Plotly.newPlot('g-ventas', [
+    { type: 'bar', name: 'Ventas', x: S.etiquetas, y: S.ventas, marker: { color: '#2f6fdb' } },
+    { type: 'bar', name: 'Utilidad neta', x: S.etiquetas, y: S.utilidad_neta, marker: { color: '#1f9d6b' } },
+    { type: 'scatter', mode: 'lines+markers', name: 'Margen neto %', x: S.etiquetas, y: S.margen_neto,
+      yaxis: 'y2', line: { color: '#e8833a', width: 2 } }
+  ], {
+    barmode: 'group', margin: { l: 70, r: 60, t: 20, b: 40 }, legend: { orientation: 'h', y: -0.15 },
+    yaxis: { tickprefix: '$', tickformat: ',.0f', gridcolor: '#e2e6ec' },
+    yaxis2: { overlaying: 'y', side: 'right', ticksuffix: '%', showgrid: false },
+    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+    font: { family: 'Inter, system-ui, sans-serif', color: '#1c2430' }
+  }, { responsive: true, displaylogo: false });
+</script>
+{% endblock %}

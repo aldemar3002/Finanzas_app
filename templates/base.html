@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Estados financieros{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilos.css') }}">
+  {% block cabeza %}{% endblock %}
+</head>
+<body>
+  <header class="barra">
+    <a class="marca" href="{{ url_for('inicio') }}">Estados financieros</a>
+    <a href="{{ url_for('plantilla') }}">Plantilla Excel</a>
+  </header>
+  <main>
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+      {% if mensajes %}
+        <ul class="avisos">{% for cat, m in mensajes %}<li class="{{ cat }}">{{ m }}</li>{% endfor %}</ul>
+      {% endif %}
+    {% endwith %}
+    {% block contenido %}{% endblock %}
+  </main>
+  <footer>Análisis orientativo. No sustituye la opinión de un contador público.</footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

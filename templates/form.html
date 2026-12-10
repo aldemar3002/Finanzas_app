@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>{{ 'Editar' if p.id else 'Capturar' }} periodo</h1>
+<p class="sub">{{ e.nombre }} · Importes en pesos. Puedes escribir 1,250,000 o 1250000; usa signo menos o paréntesis para negativos.</p>
+
+<form method="post">
+  <div class="tarjeta rejilla">
+    <div class="campo"><label>Nombre del periodo</label><input name="nombre" value="{{ p.nombre or '' }}" required></div>
+    <div class="campo"><label>Tipo</label>
+      <select name="tipo">{% for k in TIPOS %}<option value="{{ k }}" {{ 'selected' if p.tipo == k }}>{{ k|capitalize }}</option>{% endfor %}</select>
+    </div>
+    <div class="campo"><label>Fecha de cierre</label>
+      <input type="date" name="fecha_cierre" value="{{ p.fecha_cierre.isoformat() if p.fecha_cierre else '' }}" required></div>
+  </div>
+
+  <div class="rejilla" style="grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); align-items:start">
+  {% for sec in secciones %}
+    <div class="tarjeta">
+      <h3>{{ sec }}</h3>
+      {% for clave, etiqueta, s, _ in cuentas if s == sec %}
+        <div class="campo">
+          <label for="{{ clave }}">{{ etiqueta }}</label>
+          {% set v = p[clave] %}
+          <input class="monto" id="{{ clave }}" name="{{ clave }}" inputmode="decimal"
+                 value="{{ '{:,.2f}'.format(v) if v else '' }}" placeholder="0.00">
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+  </div>
+
+  <div class="tarjeta">
+    <div class="campo"><label>Notas</label><textarea name="notas" rows="3">{{ p.notas or '' }}</textarea></div>
+    <div class="acciones">
+      <button>Guardar y analizar</button>
+      <a class="boton sec" href="{{ url_for('detalle', pid=p.id) if p.id else url_for('inicio') }}">Cancelar</a>
+      <span id="cuadre" class="sub" style="margin:0"></span>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Verificación en vivo de que el balance cuadre
+  const n = id => { const el = document.getElementById(id); if (!el) return 0;
+    let s = el.value.trim(); const neg = /^\(.*\)$/.test(s) || s.startsWith('-');
+    s = s.replace(/[()$,\s-]/g, ''); const x = parseFloat(s) || 0; return neg ? -x : x; };
+  const suma = ids => ids.reduce((a, k) => a + n(k), 0);
+  const fmt = x => x.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+  function revisar() {
+    const a = suma(['efectivo','clientes','inventarios','otros_ac','activo_fijo','otros_anc']);
+    const pc = suma(['proveedores','deuda_cp','otros_pc','deuda_lp','otros_plp','capital_social','utilidades_retenidas']);
+    const d = a - pc, el = document.getElementById('cuadre');
+    if (!a && !pc) { el.textContent = ''; return; }
+    el.innerHTML = Math.abs(d) < 1 ? '<span class="pos">✔ El balance cuadra</span>'
+      : `<span class="neg">El balance no cuadra: activo ${fmt(a)} vs pasivo + capital ${fmt(pc)} (diferencia ${fmt(d)})</span>`;
+  }
+  document.querySelectorAll('input.monto').forEach(i => i.addEventListener('input', revisar));
+  revisar();
+</script>
+{% endblock %}

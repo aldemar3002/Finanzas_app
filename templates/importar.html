@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Importar estados financieros</h1>
+<p class="sub">{{ e.nombre }}</p>
+
+<div class="tarjeta">
+  <form method="post" enctype="multipart/form-data">
+    <div class="rejilla">
+      <div class="campo"><label>Nombre del periodo</label><input name="nombre" placeholder="Ejercicio {{ anio - 1 }}" required></div>
+      <div class="campo"><label>Tipo</label>
+        <select name="tipo">{% for k in TIPOS %}<option value="{{ k }}">{{ k|capitalize }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Fecha de cierre</label><input type="date" name="fecha_cierre" required></div>
+    </div>
+    <div class="campo"><label>Archivo (.xlsx o .csv, máximo 5 MB)</label><input type="file" name="archivo" accept=".xlsx,.xlsm,.csv,.txt" required></div>
+    <div class="acciones"><button>Leer e importar</button><a class="boton sec" href="{{ url_for('plantilla') }}">Descargar plantilla</a></div>
+  </form>
+</div>
+
+<div class="tarjeta">
+  <h2>¿Cómo se lee el archivo?</h2>
+  <p>Cada renglón debe tener un <b>concepto</b> y un <b>importe</b>. La aplicación reconoce nombres de cuenta comunes
+     aunque no coincidan exactamente con la plantilla: «Caja y bancos», «Costo de lo vendido», «ISR», «Clientes», etc.
+     Si dos renglones corresponden a la misma cuenta, se suman.</p>
+  <p>Al terminar verás qué renglones se reconocieron y cuáles se ignoraron, para que corrijas lo necesario en <i>Editar</i>.</p>
+</div>
+{% endblock %}

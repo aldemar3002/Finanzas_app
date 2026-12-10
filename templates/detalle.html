@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block titulo %}{{ p.nombre }} · {{ p.empresa.nombre }}{% endblock %}
+{% block cabeza %}<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>{% endblock %}
+
+{% block contenido %}
+<div class="empresa-cab">
+  <div>
+    <h1>{{ p.empresa.nombre }}</h1>
+    <p class="sub" style="margin:0">{{ p.nombre }} · {{ p.tipo|capitalize }} · cierre {{ p.fecha_cierre.strftime('%d/%m/%Y') }}
+      {% if ant %} · comparado con <a href="{{ url_for('detalle', pid=ant.id) }}">{{ ant.nombre }}</a>{% endif %}</p>
+  </div>
+  <div class="acciones">
+    <a class="boton sec" href="{{ url_for('editar_periodo', pid=p.id) }}">Editar</a>
+    <a class="boton sec" href="{{ url_for('exportar', pid=p.id) }}">Exportar Excel</a>
+    <button class="sec" onclick="window.print()">Imprimir</button>
+    <form class="linea" method="post" action="{{ url_for('eliminar_periodo', pid=p.id) }}"
+          onsubmit="return confirm('¿Eliminar este periodo?')"><button class="peligro">Eliminar</button></form>
+  </div>
+</div>
+<br>
+
+<div class="kpis">
+  <div class="kpi"><div class="et">Ventas netas</div><div class="v">{{ p.ventas|pesos }}</div></div>
+  <div class="kpi"><div class="et">Utilidad bruta</div><div class="v {{ 'neg' if t.utilidad_bruta < 0 }}">{{ t.utilidad_bruta|pesos }}</div></div>
+  <div class="kpi"><div class="et">Utilidad de operación</div><div class="v {{ 'neg' if t.utilidad_operacion < 0 }}">{{ t.utilidad_operacion|pesos }}</div></div>
+  <div class="kpi"><div class="et">Utilidad neta</div><div class="v {{ 'neg' if t.utilidad_neta < 0 else 'pos' }}">{{ t.utilidad_neta|pesos }}</div></div>
+  <div class="kpi"><div class="et">Activo total</div><div class="v">{{ t.activo_total|pesos }}</div></div>
+  <div class="kpi"><div class="et">Capital de trabajo</div><div class="v {{ 'neg' if t.capital_trabajo < 0 }}">{{ t.capital_trabajo|pesos }}</div></div>
+</div>
+
+<div class="tarjeta diag">
+  <h2>Lectura del periodo</h2>
+  <div class="rejilla">
+    <div class="col"><h3 class="f">Fortalezas</h3>
+      {% if diag.fortalezas %}<ul>{% for x in diag.fortalezas %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="sub">Ninguna destacada.</p>{% endif %}</div>
+    <div class="col"><h3 class="a">Alertas</h3>
+      {% if diag.alertas %}<ul>{% for x in diag.alertas %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="sub">Sin alertas.</p>{% endif %}</div>
+    <div class="col"><h3>Observaciones</h3><ul>{% for x in diag.notas %}<li>{{ x }}</li>{% endfor %}</ul></div>
+  </div>
+</div>
+
+<div class="tarjeta">
+  <div class="pestanas" role="tablist">
+    <button class="activa" data-panel="p-sk-er">Sankey · Resultados</button>
+    <button data-panel="p-sk-bg">Sankey · Balance</button>
+    <button data-panel="p-razones">Razones financieras</button>
+    <button data-panel="p-er">Estado de resultados</button>
+    <button data-panel="p-bg">Balance general</button>
+  </div>
+
+  <section class="panel activo" id="p-sk-er">
+    <h2>{{ sankey_er.titulo }}</h2>
+    {% for a in sankey_er.advertencias %}<div class="alerta">{{ a }}</div>{% endfor %}
+    <div id="sk-er" class="sankey"></div>
+    <div class="leyenda">
+      <span style="--c:#2f6fdb">Ingresos</span><span style="--c:#d9534f">Costo de ventas</span>
+      <span style="--c:#e8833a">Gastos</span><span style="--c:#8e5cc7">Impuestos</span>
+      <span style="--c:#1f9d6b">Utilidades</span><span style="--c:#a61b1b">Pérdidas</span>
+    </div>
+  </section>
+
+  <section class="panel" id="p-sk-bg">
+    <h2>{{ sankey_bg.titulo }}</h2>
+    {% for a in sankey_bg.advertencias %}<div class="alerta">{{ a }}</div>{% endfor %}
+    <div id="sk-bg" class="sankey"></div>
+    <div class="leyenda">
+      <span style="--c:#d9534f">Pasivo (financiamiento de terceros)</span>
+      <span style="--c:#1f9d6b">Capital (recursos de los dueños)</span>
+      <span style="--c:#2f6fdb">Activos (en qué está invertido)</span>
+    </div>
+  </section>
+
+  <section class="panel" id="p-razones">
+    <div class="rejilla" style="align-items:start">
+    {% for grupo, lista in grupos.items() %}
+      <div>
+        <h3>{{ grupo }}</h3>
+        {% for x in lista %}
+        <div class="razon">
+          <div class="nom"><span class="semaforo {{ x.semaforo }}"></span>{{ x.nombre }}</div>
+          <div class="val">{{ x.valor|fmt(x.formato) }}</div>
+          <div class="int">{{ x.interpretacion }}</div>
+          <div class="form">{{ x.formula }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    </div>
+  </section>
+
+  {% for pid_, titulo, filas, base in [('p-er', 'Estado de resultados', an.resultados, '% de ventas'), ('p-bg', 'Balance general', an.balance, '% del activo')] %}
+  <section class="panel" id="{{ pid_ }}">
+    <h2>{{ titulo }}</h2>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Concepto</th><th class="n">{{ p.nombre }}</th><th class="n">{{ base }}</th>
+        {% if ant %}<th class="n">{{ ant.nombre }}</th><th class="n">Variación</th><th class="n">Var. %</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for f in filas %}
+        <tr class="{{ f.tipo }}">
+          <td>{{ f.nombre }}</td>
+          <td class="n {{ 'neg' if f.valor < 0 }}">{{ f.valor|pesos }}</td>
+          <td class="n">{{ f.vertical|pct }}</td>
+          {% if ant %}
+          <td class="n">{{ f.anterior|pesos }}</td>
+          <td class="n {{ 'neg' if f.var_abs and f.var_abs < 0 }}">{{ f.var_abs|pesos }}</td>
+          <td class="n">{{ f.var_pct|pct }}</td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="sub" style="margin-top:10px">El análisis vertical muestra el peso de cada renglón; el horizontal, cuánto cambió contra el periodo anterior del mismo tipo.</p>
+  </section>
+  {% endfor %}
+</div>
+
+{% if p.notas %}<div class="tarjeta"><h3>Notas</h3><p style="white-space:pre-wrap;margin:0">{{ p.notas }}</p></div>{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const SK_ER = {{ sankey_er|tojson }};
+  const SK_BG = {{ sankey_bg|tojson }};
+  const pesos = x => x.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 });
+
+  function dibujar(id, sk, base) {
+    const el = document.getElementById(id);
+    if (!sk.value.length) { el.innerHTML = '<p class="vacio">No hay datos suficientes para el diagrama.</p>'; return; }
+    // Valor de cada nodo = máximo entre lo que entra y lo que sale
+    const entra = new Array(sk.nodos.length).fill(0), sale = new Array(sk.nodos.length).fill(0);
+    sk.source.forEach((s, i) => { sale[s] += sk.value[i]; entra[sk.target[i]] += sk.value[i]; });
+    const etiquetas = sk.nodos.map((n, i) => {
+      const v = Math.max(entra[i], sale[i]);
+      const pct = base ? ` (${(v / base * 100).toFixed(1)}%)` : '';
+      return `${n}<br>${pesos(v)}${pct}`;
+    });
+    Plotly.newPlot(el, [{
+      type: 'sankey', arrangement: 'snap', valueformat: ',.2f', valuesuffix: ' MXN',
+      node: { label: etiquetas, color: sk.colores, pad: 22, thickness: 18,
+              line: { color: 'rgba(0,0,0,0.15)', width: 0.5 },
+              hovertemplate: '%{label}<extra></extra>' },
+      link: { source: sk.source, target: sk.target, value: sk.value, color: sk.link_colores,
+              hovertemplate: '%{source.label} → %{target.label}<br>$%{value:,.2f}<extra></extra>' }
+    }], {
+      font: { family: 'Inter, system-ui, sans-serif', size: 12, color: '#1c2430' },
+      margin: { l: 10, r: 10, t: 10, b: 10 }, paper_bgcolor: 'rgba(0,0,0,0)'
+    }, { responsive: true, displaylogo: false,
+         toImageButtonOptions: { filename: id, format: 'png', scale: 2 } });
+  }
+
+  const ventas = {{ (p.ventas or 0)|tojson }}, activo = {{ t.activo_total|tojson }};
+  dibujar('sk-er', SK_ER, ventas);
+  const dibujados = { 'p-sk-er': true };
+
+  document.querySelectorAll('.pestanas button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.pestanas button').forEach(x => x.classList.remove('activa'));
+    document.querySelectorAll('.panel').forEach(x => x.classList.remove('activo'));
+    b.classList.add('activa');
+    const id = b.dataset.panel;
+    document.getElementById(id).classList.add('activo');
+    if (id === 'p-sk-bg' && !dibujados[id]) { dibujar('sk-bg', SK_BG, activo); dibujados[id] = true; }
+    window.dispatchEvent(new Event('resize'));
+  }));
+</script>
+{% endblock %}

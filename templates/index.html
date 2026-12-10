@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>Empresas</h1>
+<p class="sub">Registra los estados financieros de cada periodo y consulta su lectura, razones y diagramas de Sankey.</p>
+
+<div class="tarjeta">
+  <h2>Nueva empresa</h2>
+  <form method="post" action="{{ url_for('crear_empresa') }}" class="rejilla">
+    <div class="campo"><label>Nombre</label><input name="nombre" required placeholder="Razón social o nombre comercial"></div>
+    <div class="campo"><label>Giro (ajusta las referencias de márgenes)</label>
+      <select name="giro">{% for k, g in GIROS.items() %}<option value="{{ k }}">{{ g.nombre }}</option>{% endfor %}</select>
+    </div>
+    <div class="campo" style="align-self:end"><button>Crear empresa</button></div>
+  </form>
+</div>
+
+{% for e in empresas %}
+<div class="tarjeta" id="empresa-{{ e.id }}">
+  <div class="empresa-cab">
+    <div>
+      <h2 style="margin:0">{{ e.nombre }}</h2>
+      <span class="etiqueta">{{ GIROS[e.giro].nombre if e.giro in GIROS else 'General' }}</span>
+    </div>
+    <div class="acciones">
+      <a class="boton" href="{{ url_for('nuevo_periodo', eid=e.id) }}">Capturar periodo</a>
+      <a class="boton sec" href="{{ url_for('importar', eid=e.id) }}">Importar Excel/CSV</a>
+      {% if e.periodos|length > 1 %}<a class="boton sec" href="{{ url_for('tendencia', eid=e.id) }}">Tendencia</a>{% endif %}
+      <form class="linea" method="post" action="{{ url_for('eliminar_empresa', eid=e.id) }}"
+            onsubmit="return confirm('¿Eliminar la empresa y todos sus periodos? No se puede deshacer.')">
+        <button class="peligro">Eliminar</button>
+      </form>
+    </div>
+  </div>
+  {% if e.periodos %}
+  <table>
+    <thead><tr><th>Periodo</th><th>Tipo</th><th>Cierre</th><th class="n">Ventas</th><th class="n">Utilidad neta</th><th></th></tr></thead>
+    <tbody>
+    {% for p in e.periodos %}
+      {% set un = (p.ventas or 0) - (p.costo_ventas or 0) - (p.gastos_venta or 0) - (p.gastos_admin or 0) + (p.otros_ingresos or 0) - (p.otros_gastos or 0) - (p.gastos_financieros or 0) - (p.isr or 0) %}
+      <tr>
+        <td><a href="{{ url_for('detalle', pid=p.id) }}">{{ p.nombre }}</a></td>
+        <td>{{ p.tipo|capitalize }}</td>
+        <td>{{ p.fecha_cierre.strftime('%d/%m/%Y') }}</td>
+        <td class="n">{{ p.ventas|pesos }}</td>
+        <td class="n {{ 'neg' if un < 0 else '' }}">{{ un|pesos }}</td>
+        <td class="n"><a href="{{ url_for('detalle', pid=p.id) }}">Analizar →</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="vacio">Sin periodos. Captura uno o importa un archivo.</p>
+  {% endif %}
+</div>
+{% else %}
+<div class="tarjeta vacio">
+  <p>Aún no hay empresas registradas.</p>
+  <form method="post" action="{{ url_for('cargar_ejemplo') }}"><button class="sec">Cargar empresa de ejemplo</button></form>
+</div>
+{% endfor %}
+{% endblock %}

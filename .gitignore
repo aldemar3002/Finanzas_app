@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Base de datos local (contiene tus datos financieros)
+*.db
+instance/
+
+# Configuración local
+.env
+.DS_Store
